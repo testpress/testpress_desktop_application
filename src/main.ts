@@ -1,4 +1,4 @@
-import { app, BrowserWindow, session } from 'electron';
+import { app, BrowserWindow, Menu, session } from 'electron';
 import electronUnhandled from 'electron-unhandled';
 import { readFileSync } from 'fs';
 import { join } from 'path';
@@ -90,7 +90,7 @@ function createWindow() {
 
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
     if (url.startsWith(GOOGLE_LOGIN_URL_PREFIX)) {
-      return { action: 'allow' };
+      return { action: 'allow', overrideBrowserWindowOptions: { webPreferences: { ...windowOptions.webPreferences } } };
     }
 
     return {
@@ -114,7 +114,23 @@ function createWindow() {
   mainWindow.loadURL(appConfig.homepageURL);
 }
 
+function disableDevToolsMenu() {
+  const menu = Menu.getApplicationMenu();
+  if (!menu) return;
+  for (const item of menu.items) {
+    for (const sub of item.submenu?.items ?? []) {
+      if (String(sub.role).toLowerCase() === 'toggledevtools') { sub.enabled = false; }
+    }
+  }
+  Menu.setApplicationMenu(menu);
+}
+
+app.on('web-contents-created', (_e, c) => {
+  c.on('devtools-opened', () => c.closeDevTools());
+});
+
 app.whenReady().then(() => {
+  disableDevToolsMenu();
   app.userAgentFallback = `${session.defaultSession.getUserAgent()} ${CUSTOM_USER_AGENT}`;
   createWindow();
 });
