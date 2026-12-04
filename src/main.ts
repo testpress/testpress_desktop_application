@@ -22,6 +22,8 @@ app.commandLine.appendSwitch('enable-widevine-cdm');
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 let mainWindow: BrowserWindow;
 
+const allowDevTools = !app.isPackaged;
+
 const windowOptions = {
   title: appConfig.productName,
   width: 1200,
@@ -32,7 +34,7 @@ const windowOptions = {
     contextIsolation: true,
     webSecurity: true,
     plugins: true,
-    devTools: false,
+    devTools: allowDevTools,
   },
 };
 
@@ -125,12 +127,16 @@ function disableDevToolsMenu() {
   Menu.setApplicationMenu(menu);
 }
 
-app.on('web-contents-created', (_e, c) => {
-  c.on('devtools-opened', () => c.closeDevTools());
-});
+if (!allowDevTools) {
+  app.on('web-contents-created', (_e, c) => {
+    c.on('devtools-opened', () => c.closeDevTools());
+  });
+}
 
 app.whenReady().then(() => {
-  disableDevToolsMenu();
+  if (!allowDevTools) {
+    disableDevToolsMenu();
+  }
   app.userAgentFallback = `${session.defaultSession.getUserAgent()} ${CUSTOM_USER_AGENT}`;
   createWindow();
 });
