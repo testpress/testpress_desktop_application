@@ -42,31 +42,42 @@ jobs:
       fail-fast: false
     runs-on: ${{ matrix.os == 'windows-latest' && github.event.inputs.build_target == 'windows-exe' && fromJSON('["self-hosted", "windows", "x64", "windows-ev-signing"]') || matrix.os }}
     steps:
-      - name: Check Supported OS
-        id: check_os
-        shell: ${{ matrix.os == 'windows-latest' && 'powershell' || 'pwsh' }}
+      - name: Check Supported OS (Windows)
+        id: check_os_windows
+        if: matrix.os == 'windows-latest'
+        shell: powershell
         env:
-          BUILD_OS: ${{ matrix.os }}
           BUILD_TARGET: ${{ github.event.inputs.build_target }}
         run: |
-          $shouldRun = switch ($env:BUILD_OS) {
-            'windows-latest' { $env:BUILD_TARGET -eq 'all' -or $env:BUILD_TARGET -like '*windows*' }
-            'macos-latest' { $env:BUILD_TARGET -eq 'all' -or $env:BUILD_TARGET -like '*mac*' }
-            'ubuntu-latest' { $env:BUILD_TARGET -in @('all', 'linux', 'ubuntu-deb', 'linux-appimage') }
-            default { $false }
-          }
+          $shouldRun = $env:BUILD_TARGET -eq 'all' -or $env:BUILD_TARGET -like '*windows*'
           if ($shouldRun) {
             [System.IO.File]::AppendAllText($env:GITHUB_OUTPUT, "run=true`n", [System.Text.UTF8Encoding]::new($false))
           } else {
             [System.IO.File]::AppendAllText($env:GITHUB_OUTPUT, "run=false`n", [System.Text.UTF8Encoding]::new($false))
           }
 
+      - name: Check Supported OS (macOS/Linux)
+        id: check_os_unix
+        if: matrix.os != 'windows-latest'
+        shell: bash
+        env:
+          BUILD_OS: ${{ matrix.os }}
+          BUILD_TARGET: ${{ github.event.inputs.build_target }}
+        run: |
+          if [ "$BUILD_OS" = "macos-latest" ] && [[ "$BUILD_TARGET" = "all" || "$BUILD_TARGET" == *"mac"* ]]; then
+            echo "run=true" >> $GITHUB_OUTPUT
+          elif [ "$BUILD_OS" = "ubuntu-latest" ] && [[ "$BUILD_TARGET" = "all" || "$BUILD_TARGET" = "linux" || "$BUILD_TARGET" = "ubuntu-deb" || "$BUILD_TARGET" = "linux-appimage" ]]; then
+            echo "run=true" >> $GITHUB_OUTPUT
+          else
+            echo "run=false" >> $GITHUB_OUTPUT
+          fi
+
       - name: Checkout Code
-        if: steps.check_os.outputs.run == 'true'
+        if: steps.check_os_windows.outputs.run == 'true' || steps.check_os_unix.outputs.run == 'true'
         uses: actions/checkout@v4
 
       - name: Validate GlobalSign EV certificate
-        if: steps.check_os.outputs.run == 'true' && matrix.os == 'windows-latest' && github.event.inputs.build_target == 'windows-exe'
+        if: (steps.check_os_windows.outputs.run == 'true' || steps.check_os_unix.outputs.run == 'true') && matrix.os == 'windows-latest' && github.event.inputs.build_target == 'windows-exe'
         env:
           TESTPRESS_GLOBALSIGN_EV_CERT_SHA1: '7DDCA4FC9AFF1B512AA664B75D002882803968FB'
         shell: powershell
@@ -104,42 +115,42 @@ jobs:
           Write-Host "Thumbprint: $($certificate.Thumbprint)"
 
       - name: Setup Node.js
-        if: steps.check_os.outputs.run == 'true'
+        if: steps.check_os_windows.outputs.run == 'true' || steps.check_os_unix.outputs.run == 'true'
         uses: actions/setup-node@v4
         with:
           node-version: 20
           cache: 'npm'
 
       - name: Install Dependencies
-        if: steps.check_os.outputs.run == 'true'
+        if: steps.check_os_windows.outputs.run == 'true' || steps.check_os_unix.outputs.run == 'true'
         run: npm ci
 
       - name: Setup Python
-        if: steps.check_os.outputs.run == 'true' && matrix.os != 'ubuntu-latest'
+        if: (steps.check_os_windows.outputs.run == 'true' || steps.check_os_unix.outputs.run == 'true') && matrix.os != 'ubuntu-latest'
         uses: actions/setup-python@v5
         with:
           python-version: '3.x'
 
       - name: Install CastLabs EVS
-        if: steps.check_os.outputs.run == 'true' && matrix.os != 'ubuntu-latest'
+        if: (steps.check_os_windows.outputs.run == 'true' || steps.check_os_unix.outputs.run == 'true') && matrix.os != 'ubuntu-latest'
         run: python -m pip install castlabs-evs==1.3.2
 
       - name: Sign Electron Package (CastLabs EVS)
-        if: steps.check_os.outputs.run == 'true' && (matrix.os == 'macos-latest' || (matrix.os == 'windows-latest' && github.event.inputs.build_target != 'windows-exe'))
+        if: (steps.check_os_windows.outputs.run == 'true' || steps.check_os_unix.outputs.run == 'true') && (matrix.os == 'macos-latest' || (matrix.os == 'windows-latest' && github.event.inputs.build_target != 'windows-exe'))
         env:
           EVS_USER: ${{ secrets.CASTLABS_EVS_USER }}
           EVS_PASSWORD: ${{ secrets.CASTLABS_EVS_PASSWORD }}
         run: python -m castlabs_evs.vmp sign-pkg -A "${{ secrets.CASTLABS_EVS_USER }}" -P "${{ secrets.CASTLABS_EVS_PASSWORD }}" node_modules/electron/dist
 
       - name: Fetch Configuration for ${{ matrix.domain_url }}
-        if: steps.check_os.outputs.run == 'true'
+        if: steps.check_os_windows.outputs.run == 'true' || steps.check_os_unix.outputs.run == 'true'
         env:
           DESKTOP_BUILD_KEY: ${{ secrets.DESKTOP_APP_CONFIG_API_ACCESS_KEY }}
         run: |
           node scripts/build-config.js ${{ matrix.domain_url }} ${{ github.event.inputs.build_target }} ${{ matrix.os }}
 
       - name: Build and Package (Windows EXE)
-        if: steps.check_os.outputs.run == 'true' && matrix.os == 'windows-latest' && (github.event.inputs.build_target == 'all' || github.event.inputs.build_target == 'windows-exe')
+        if: (steps.check_os_windows.outputs.run == 'true' || steps.check_os_unix.outputs.run == 'true') && matrix.os == 'windows-latest' && (github.event.inputs.build_target == 'all' || github.event.inputs.build_target == 'windows-exe')
         run: npm run dist:win
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -149,7 +160,7 @@ jobs:
           EVS_PASSWORD: ${{ secrets.CASTLABS_EVS_PASSWORD }}
 
       - name: Verify Windows EXE signatures
-        if: steps.check_os.outputs.run == 'true' && matrix.os == 'windows-latest' && github.event.inputs.build_target == 'windows-exe'
+        if: (steps.check_os_windows.outputs.run == 'true' || steps.check_os_unix.outputs.run == 'true') && matrix.os == 'windows-latest' && github.event.inputs.build_target == 'windows-exe'
         shell: powershell
         run: |
           $signatureTools = Get-ChildItem -Path 'C:\Program Files (x86)\Windows Kits\10\bin' -Filter signtool.exe -File -Recurse -ErrorAction SilentlyContinue |
@@ -191,31 +202,31 @@ jobs:
           }
 
       - name: Build and Package (Windows Appx)
-        if: steps.check_os.outputs.run == 'true' && matrix.os == 'windows-latest' && (github.event.inputs.build_target == 'all' || github.event.inputs.build_target == 'windows-appx')
+        if: (steps.check_os_windows.outputs.run == 'true' || steps.check_os_unix.outputs.run == 'true') && matrix.os == 'windows-latest' && (github.event.inputs.build_target == 'all' || github.event.inputs.build_target == 'windows-appx')
         run: npm run dist:appx
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Build and Package (Linux DEB and AppImage)
-        if: steps.check_os.outputs.run == 'true' && matrix.os == 'ubuntu-latest' && (github.event.inputs.build_target == 'all' || github.event.inputs.build_target == 'linux')
+        if: (steps.check_os_windows.outputs.run == 'true' || steps.check_os_unix.outputs.run == 'true') && matrix.os == 'ubuntu-latest' && (github.event.inputs.build_target == 'all' || github.event.inputs.build_target == 'linux')
         run: npm run dist:linux
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Build and Package (Ubuntu DEB)
-        if: steps.check_os.outputs.run == 'true' && matrix.os == 'ubuntu-latest' && github.event.inputs.build_target == 'ubuntu-deb'
+        if: (steps.check_os_windows.outputs.run == 'true' || steps.check_os_unix.outputs.run == 'true') && matrix.os == 'ubuntu-latest' && github.event.inputs.build_target == 'ubuntu-deb'
         run: npm run dist:linux-deb
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Build and Package (Linux AppImage)
-        if: steps.check_os.outputs.run == 'true' && matrix.os == 'ubuntu-latest' && github.event.inputs.build_target == 'linux-appimage'
+        if: (steps.check_os_windows.outputs.run == 'true' || steps.check_os_unix.outputs.run == 'true') && matrix.os == 'ubuntu-latest' && github.event.inputs.build_target == 'linux-appimage'
         run: npm run dist:linux-appimage
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Install macOS signing certificate
-        if: steps.check_os.outputs.run == 'true' && matrix.os == 'macos-latest'
+        if: (steps.check_os_windows.outputs.run == 'true' || steps.check_os_unix.outputs.run == 'true') && matrix.os == 'macos-latest'
         env:
           MACOS_CERT_P12_BASE64: ${{ secrets.MACOS_CERT_P12_BASE64 }}
           MACOS_CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
@@ -230,7 +241,7 @@ jobs:
           security default-keychain -s build.keychain
 
       - name: Setup Apple API Key
-        if: steps.check_os.outputs.run == 'true' && matrix.os == 'macos-latest'
+        if: (steps.check_os_windows.outputs.run == 'true' || steps.check_os_unix.outputs.run == 'true') && matrix.os == 'macos-latest'
         shell: bash
         run: |
           echo "${{ secrets.APPLE_API_KEY_BASE64 }}" | base64 --decode > AuthKey_JWX97Q39TN.p8
@@ -240,7 +251,7 @@ jobs:
           echo "APPLE_API_ISSUER=${{ secrets.APPLE_API_ISSUER }}" >> $GITHUB_ENV
 
       - name: Build and Package (macOS DMG)
-        if: steps.check_os.outputs.run == 'true' && matrix.os == 'macos-latest' && (github.event.inputs.build_target == 'all' || github.event.inputs.build_target == 'mac-dmg')
+        if: (steps.check_os_windows.outputs.run == 'true' || steps.check_os_unix.outputs.run == 'true') && matrix.os == 'macos-latest' && (github.event.inputs.build_target == 'all' || github.event.inputs.build_target == 'mac-dmg')
         run: |
           npm run dist:mac-x64
         env:
@@ -250,7 +261,7 @@ jobs:
 
       - name: Zip Build Output (Windows)
         id: zip_win
-        if: steps.check_os.outputs.run == 'true' && matrix.os == 'windows-latest'
+        if: (steps.check_os_windows.outputs.run == 'true' || steps.check_os_unix.outputs.run == 'true') && matrix.os == 'windows-latest'
         shell: powershell
         run: |
           $SUBDOMAIN = "${{ matrix.domain_url }}".Split('.')[0]
@@ -260,7 +271,7 @@ jobs:
 
       - name: Zip Build Output (macOS)
         id: zip_mac
-        if: steps.check_os.outputs.run == 'true' && matrix.os == 'macos-latest'
+        if: (steps.check_os_windows.outputs.run == 'true' || steps.check_os_unix.outputs.run == 'true') && matrix.os == 'macos-latest'
         shell: bash
         run: |
           SUBDOMAIN=$(echo "${{ matrix.domain_url }}" | cut -d'.' -f1)
@@ -270,7 +281,7 @@ jobs:
 
       - name: Zip Build Output (Linux)
         id: zip_linux
-        if: steps.check_os.outputs.run == 'true' && matrix.os == 'ubuntu-latest'
+        if: (steps.check_os_windows.outputs.run == 'true' || steps.check_os_unix.outputs.run == 'true') && matrix.os == 'ubuntu-latest'
         shell: bash
         run: |
           SUBDOMAIN=$(echo "${{ matrix.domain_url }}" | cut -d'.' -f1)
@@ -293,21 +304,25 @@ jobs:
           zip -j "$ZIP_NAME" "${PACKAGE_FILES[@]}"
           echo "ZIP_PATH=$ZIP_NAME" >> $GITHUB_OUTPUT
 
-      - name: Set Unified Output
-        id: zip
-        if: steps.check_os.outputs.run == 'true'
-        shell: ${{ matrix.os == 'windows-latest' && 'powershell' || 'pwsh' }}
+      - name: Set Unified Output (Windows)
+        id: zip_unified_windows
+        if: steps.check_os_windows.outputs.run == 'true' && matrix.os == 'windows-latest'
+        shell: powershell
         env:
           ZIP_WIN: ${{ steps.zip_win.outputs.ZIP_PATH }}
-          ZIP_MAC: ${{ steps.zip_mac.outputs.ZIP_PATH }}
-          ZIP_LINUX: ${{ steps.zip_linux.outputs.ZIP_PATH }}
         run: |
-          $zipPath = "$env:ZIP_WIN$env:ZIP_MAC$env:ZIP_LINUX"
-          [System.IO.File]::AppendAllText($env:GITHUB_OUTPUT, "ZIP_PATH=$zipPath`n", [System.Text.UTF8Encoding]::new($false))
+          [System.IO.File]::AppendAllText($env:GITHUB_OUTPUT, "ZIP_PATH=$env:ZIP_WIN`n", [System.Text.UTF8Encoding]::new($false))
+
+      - name: Set Unified Output (macOS/Linux)
+        id: zip_unified_unix
+        if: steps.check_os_unix.outputs.run == 'true' && matrix.os != 'windows-latest'
+        shell: bash
+        run: |
+          echo "ZIP_PATH=${{ steps.zip_mac.outputs.ZIP_PATH }}${{ steps.zip_linux.outputs.ZIP_PATH }}" >> $GITHUB_OUTPUT
 
       - name: Upload Artifacts
-        if: steps.check_os.outputs.run == 'true'
+        if: steps.check_os_windows.outputs.run == 'true' || steps.check_os_unix.outputs.run == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ steps.zip.outputs.ZIP_PATH }}
-          path: ${{ steps.zip.outputs.ZIP_PATH }}
+          name: ${{ matrix.os == 'windows-latest' && steps.zip_unified_windows.outputs.ZIP_PATH || steps.zip_unified_unix.outputs.ZIP_PATH }}
+          path: ${{ matrix.os == 'windows-latest' && steps.zip_unified_windows.outputs.ZIP_PATH || steps.zip_unified_unix.outputs.ZIP_PATH }}
