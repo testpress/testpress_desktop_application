@@ -1,4 +1,10 @@
 const config = require('./app-config.json');
+const useGlobalSignEvSigning = process.env.TESTPRESS_GLOBALSIGN_EV_SIGNING === 'true';
+const globalSignCertificateSha1 = process.env.TESTPRESS_GLOBALSIGN_EV_CERT_SHA1;
+
+if (useGlobalSignEvSigning && !/^[0-9a-f]{40}$/i.test(globalSignCertificateSha1 || '')) {
+  throw new Error('TESTPRESS_GLOBALSIGN_EV_CERT_SHA1 must be set to a valid SHA1 thumbprint for the EV signing POC.');
+}
 
 module.exports = {
   appId: config.appId,
@@ -32,6 +38,7 @@ module.exports = {
   dmg: {
     sign: false
   },
+  afterSign: "scripts/evs-sign.js",
   mas: {
     type: "distribution"
   },
@@ -39,6 +46,14 @@ module.exports = {
     type: "development"
   },
   win: {
+    ...(useGlobalSignEvSigning ? {
+      forceCodeSigning: true,
+      signtoolOptions: {
+        certificateSha1: globalSignCertificateSha1
+      },
+      signingHashAlgorithms: ["sha256"],
+      rfc3161TimeStampServer: "http://timestamp.digicert.com"
+    } : {}),
     target: [
       {
         target: "nsis",
