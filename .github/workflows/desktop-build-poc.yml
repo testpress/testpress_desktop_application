@@ -34,12 +34,13 @@ jobs:
 
   build:
     needs: parse
+    if: github.ref == 'refs/heads/poc-windows-ev-code-signing'
     strategy:
       matrix:
         domain_url: ${{ fromJson(needs.parse.outputs.matrix) }}
         os: [windows-latest, macos-latest, ubuntu-latest]
       fail-fast: false
-    runs-on: ${{ matrix.os == 'windows-latest' && github.event.inputs.build_target == 'windows-exe' && fromJSON('["self-hosted", "windows", "x64", "windows-signing-poc"]') || matrix.os }}
+    runs-on: ${{ matrix.os == 'windows-latest' && github.event.inputs.build_target == 'windows-exe' && fromJSON('["self-hosted", "windows", "x64", "windows-ev-signing"]') || matrix.os }}
     steps:
       - name: Check Supported OS
         id: check_os
