@@ -44,7 +44,7 @@ jobs:
     steps:
       - name: Check Supported OS
         id: check_os
-        shell: pwsh
+        shell: ${{ matrix.os == 'windows-latest' && 'powershell' || 'pwsh' }}
         env:
           BUILD_OS: ${{ matrix.os }}
           BUILD_TARGET: ${{ github.event.inputs.build_target }}
@@ -56,9 +56,9 @@ jobs:
             default { $false }
           }
           if ($shouldRun) {
-            "run=true" >> $env:GITHUB_OUTPUT
+            [System.IO.File]::AppendAllText($env:GITHUB_OUTPUT, "run=true`n", [System.Text.UTF8Encoding]::new($false))
           } else {
-            "run=false" >> $env:GITHUB_OUTPUT
+            [System.IO.File]::AppendAllText($env:GITHUB_OUTPUT, "run=false`n", [System.Text.UTF8Encoding]::new($false))
           }
 
       - name: Checkout Code
@@ -69,7 +69,7 @@ jobs:
         if: steps.check_os.outputs.run == 'true' && matrix.os == 'windows-latest' && github.event.inputs.build_target == 'windows-exe'
         env:
           TESTPRESS_GLOBALSIGN_EV_CERT_SHA1: '7DDCA4FC9AFF1B512AA664B75D002882803968FB'
-        shell: pwsh
+        shell: powershell
         run: |
           $thumbprint = $env:TESTPRESS_GLOBALSIGN_EV_CERT_SHA1
           if ([string]::IsNullOrWhiteSpace($thumbprint) -or $thumbprint -notmatch '^[0-9A-Fa-f]{40}$') {
@@ -150,7 +150,7 @@ jobs:
 
       - name: Verify Windows EXE signatures
         if: steps.check_os.outputs.run == 'true' && matrix.os == 'windows-latest' && github.event.inputs.build_target == 'windows-exe'
-        shell: pwsh
+        shell: powershell
         run: |
           $signatureTools = Get-ChildItem -Path 'C:\Program Files (x86)\Windows Kits\10\bin' -Filter signtool.exe -File -Recurse -ErrorAction SilentlyContinue |
             Where-Object { $_.FullName -match '\\x64\\signtool\.exe$' } |
@@ -251,12 +251,12 @@ jobs:
       - name: Zip Build Output (Windows)
         id: zip_win
         if: steps.check_os.outputs.run == 'true' && matrix.os == 'windows-latest'
-        shell: pwsh
+        shell: powershell
         run: |
           $SUBDOMAIN = "${{ matrix.domain_url }}".Split('.')[0]
           $ZIP_NAME = "$SUBDOMAIN-win.zip"
           Compress-Archive -Path release\* -DestinationPath $ZIP_NAME
-          Add-Content -Path $env:GITHUB_OUTPUT -Value "ZIP_PATH=$ZIP_NAME"
+          [System.IO.File]::AppendAllText($env:GITHUB_OUTPUT, "ZIP_PATH=$ZIP_NAME`n", [System.Text.UTF8Encoding]::new($false))
 
       - name: Zip Build Output (macOS)
         id: zip_mac
@@ -296,14 +296,14 @@ jobs:
       - name: Set Unified Output
         id: zip
         if: steps.check_os.outputs.run == 'true'
-        shell: pwsh
+        shell: ${{ matrix.os == 'windows-latest' && 'powershell' || 'pwsh' }}
         env:
           ZIP_WIN: ${{ steps.zip_win.outputs.ZIP_PATH }}
           ZIP_MAC: ${{ steps.zip_mac.outputs.ZIP_PATH }}
           ZIP_LINUX: ${{ steps.zip_linux.outputs.ZIP_PATH }}
         run: |
           $zipPath = "$env:ZIP_WIN$env:ZIP_MAC$env:ZIP_LINUX"
-          "ZIP_PATH=$zipPath" >> $env:GITHUB_OUTPUT
+          [System.IO.File]::AppendAllText($env:GITHUB_OUTPUT, "ZIP_PATH=$zipPath`n", [System.Text.UTF8Encoding]::new($false))
 
       - name: Upload Artifacts
         if: steps.check_os.outputs.run == 'true'
