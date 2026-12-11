@@ -126,10 +126,30 @@ jobs:
         run: npm ci
 
       - name: Setup Python
-        if: (steps.check_os_windows.outputs.run == 'true' || steps.check_os_unix.outputs.run == 'true') && matrix.os != 'ubuntu-latest'
+        if: (steps.check_os_windows.outputs.run == 'true' || steps.check_os_unix.outputs.run == 'true') && matrix.os != 'ubuntu-latest' && (matrix.os == 'macos-latest' || github.event.inputs.build_target != 'windows-exe')
         uses: actions/setup-python@v5
         with:
           python-version: '3.x'
+
+      - name: Validate Windows Python
+        if: steps.check_os_windows.outputs.run == 'true' && matrix.os == 'windows-latest' && github.event.inputs.build_target == 'windows-exe'
+        shell: powershell
+        run: |
+          $python = Get-Command python.exe -ErrorAction Stop
+          if ($python.Source -like '*\WindowsApps\*') {
+            throw 'python.exe resolves to the Microsoft Store alias. Install Python and add its executable to PATH for the runner account.'
+          }
+
+          Write-Host "Using Python: $($python.Source)"
+          & $python.Source --version
+          if ($LASTEXITCODE -ne 0) {
+            throw 'The runner Python executable failed to report its version.'
+          }
+
+          & $python.Source -m pip --version
+          if ($LASTEXITCODE -ne 0) {
+            throw 'pip is not available for the runner Python executable.'
+          }
 
       - name: Install CastLabs EVS
         if: (steps.check_os_windows.outputs.run == 'true' || steps.check_os_unix.outputs.run == 'true') && matrix.os != 'ubuntu-latest'
