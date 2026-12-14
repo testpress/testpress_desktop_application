@@ -49,10 +49,10 @@ module.exports = {
     ...(useGlobalSignEvSigning ? {
       forceCodeSigning: true,
       signtoolOptions: {
-        certificateSha1: globalSignCertificateSha1
+        certificateSha1: globalSignCertificateSha1,
+        signingHashAlgorithms: ["sha256"],
+        rfc3161TimeStampServer: "http://timestamp.digicert.com"
       },
-      signingHashAlgorithms: ["sha256"],
-      rfc3161TimeStampServer: "http://timestamp.digicert.com"
     } : {}),
     target: [
       {
