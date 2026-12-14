@@ -183,8 +183,8 @@ jobs:
         shell: powershell
         run: |
           $signatureTools = Get-ChildItem -Path 'C:\Program Files (x86)\Windows Kits\10\bin' -Filter signtool.exe -File -Recurse -ErrorAction SilentlyContinue |
-            Where-Object { $_.FullName -match '\\x64\\signtool\.exe$' } |
-            Sort-Object { [version]($_.Directory.Parent.Parent.Name) } -Descending
+            Where-Object { $_.FullName -match '\\bin\\\d+(?:\.\d+){3}\\x64\\signtool\.exe$' } |
+            Sort-Object { [version]$_.Directory.Parent.Name } -Descending
           if (-not $signatureTools) {
             throw 'Microsoft SignTool was not found. Install the Windows SDK Signing Tools on the self-hosted runner.'
           }
