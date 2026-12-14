@@ -173,7 +173,6 @@ jobs:
         if: (steps.check_os_windows.outputs.run == 'true' || steps.check_os_unix.outputs.run == 'true') && matrix.os == 'windows-latest' && (github.event.inputs.build_target == 'all' || github.event.inputs.build_target == 'windows-exe')
         run: npm run dist:win -- --publish never
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TESTPRESS_GLOBALSIGN_EV_SIGNING: ${{ github.event.inputs.build_target == 'windows-exe' && 'true' || 'false' }}
           TESTPRESS_GLOBALSIGN_EV_CERT_SHA1: ${{ github.event.inputs.build_target == 'windows-exe' && '7DDCA4FC9AFF1B512AA664B75D002882803968FB' || '' }}
           EVS_USER: ${{ secrets.CASTLABS_EVS_USER }}

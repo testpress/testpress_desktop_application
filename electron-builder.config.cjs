@@ -21,6 +21,8 @@ module.exports = {
     output: `release/${config.productName}`
   },
   afterPack: "scripts/evs-sign.js",
+  // Keep CastLabs VMP signing before Electron Builder's Authenticode signing in the EV POC.
+  ...(useGlobalSignEvSigning ? {} : { afterSign: "scripts/evs-sign.js" }),
   mac: {
     target: ["dmg"],
     category: "public.app-category.education",
@@ -38,7 +40,6 @@ module.exports = {
   dmg: {
     sign: false
   },
-  afterSign: "scripts/evs-sign.js",
   mas: {
     type: "distribution"
   },
