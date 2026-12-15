@@ -188,6 +188,7 @@ transform: rotate(-20deg);
     const params = new URLSearchParams(window.location.search);
     const rawRetryUrl = params.get('retryUrl') || '';
     const retryUrl = /^https?:\/\//i.test(rawRetryUrl) ? rawRetryUrl : '';
+    const navEntry = performance.getEntriesByType('navigation')[0];
 
     function retryNavigation() {
         if (retryUrl && navigator.onLine) {
@@ -195,11 +196,14 @@ transform: rotate(-20deg);
         }
     }
 
+    if (navEntry && navEntry.type === 'reload') {
+        retryNavigation();
+    }
+
     document.getElementById('retry-btn').addEventListener('click', retryNavigation);
     window.addEventListener('online', retryNavigation);
 
     window.onload = function(){
         document.querySelector('.cont_principal').className= "cont_principal cont_error_active";  
-        retryNavigation();
     }
 </script>
