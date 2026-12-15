@@ -96,9 +96,11 @@ function createWindow() {
     if (isHttpUrl(validatedURL)) {
       lastAttemptedUrl = validatedURL;
     }
-    const targetPage = net.isOnline() ? 'error.html' : 'offline.html';
+    const isOnline = net.isOnline();
+    const targetPage = isOnline ? 'error.html' : 'offline.html';
+    const retryUrl = isOnline ? appConfig.homepageURL : lastAttemptedUrl;
     mainWindow.loadFile(join(__dirname, '..', 'public', targetPage), {
-      query: { retryUrl: lastAttemptedUrl },
+      query: { retryUrl },
     });
   });
 
