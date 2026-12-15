@@ -98,10 +98,10 @@ function createWindow() {
     }
     const isOnline = net.isOnline();
     const targetPage = isOnline ? 'error.html' : 'offline.html';
-    const retryUrl = isOnline ? appConfig.homepageURL : lastAttemptedUrl;
-    mainWindow.loadFile(join(__dirname, '..', 'public', targetPage), {
-      query: { retryUrl },
-    });
+    const query: Record<string, string> = isOnline
+      ? { retryUrl: lastAttemptedUrl, homepageUrl: appConfig.homepageURL }
+      : { retryUrl: lastAttemptedUrl };
+    mainWindow.loadFile(join(__dirname, '..', 'public', targetPage), { query });
   });
 
   setCustomUserAgent(mainWindow.webContents);

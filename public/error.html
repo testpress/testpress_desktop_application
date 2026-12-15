@@ -178,7 +178,10 @@ transform: rotate(-20deg);
   
 <h1>Oops</h1>  
   <p>Something went wrong while loading the page. Please try again.</p>
-  <button id="retry-btn" type="button" style="margin-top:24px;padding:10px 24px;border:none;border-radius:6px;background:#8A65DF;color:#fff;font-size:15px;cursor:pointer;">Try Again</button>
+  <div style="margin-top:24px;display:flex;gap:12px;justify-content:center;align-items:center;position:relative;z-index:10;">
+    <button id="retry-btn" type="button" style="margin:0;padding:10px 24px;border:none;border-radius:6px;background:#8A65DF;color:#fff;font-size:15px;cursor:pointer;">Try Again</button>
+    <button id="home-btn" type="button" style="margin:0;padding:10px 24px;border:1px solid #8A65DF;border-radius:6px;background:rgba(255,255,255,0.85);color:#8A65DF;font-size:15px;cursor:pointer;">Go to Homepage</button>
+  </div>
   </div>
 <div class="cont_aura_1"></div>
 <div class="cont_aura_2"></div>
@@ -187,7 +190,9 @@ transform: rotate(-20deg);
 <script>
     const params = new URLSearchParams(window.location.search);
     const rawRetryUrl = params.get('retryUrl') || '';
+    const rawHomepageUrl = params.get('homepageUrl') || '';
     const retryUrl = /^https?:\/\//i.test(rawRetryUrl) ? rawRetryUrl : '';
+    const homepageUrl = /^https?:\/\//i.test(rawHomepageUrl) ? rawHomepageUrl : '';
     const navEntry = performance.getEntriesByType('navigation')[0];
 
     function retryNavigation() {
@@ -196,11 +201,18 @@ transform: rotate(-20deg);
         }
     }
 
+    function goHome() {
+        if (homepageUrl) {
+            window.location.replace(homepageUrl);
+        }
+    }
+
     if (navEntry && navEntry.type === 'reload') {
         retryNavigation();
     }
 
     document.getElementById('retry-btn').addEventListener('click', retryNavigation);
+    document.getElementById('home-btn').addEventListener('click', goHome);
 
     window.onload = function(){
         document.querySelector('.cont_principal').className= "cont_principal cont_error_active";  
