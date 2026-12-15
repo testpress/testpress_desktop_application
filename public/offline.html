@@ -200,7 +200,13 @@ transform: rotate(-20deg);
         retryNavigation();
     }
 
-    document.getElementById('retry-btn').addEventListener('click', retryNavigation);
+    function forceRetryNavigation() {
+        if (retryUrl) {
+            window.location.replace(retryUrl);
+        }
+    }
+
+    document.getElementById('retry-btn').addEventListener('click', forceRetryNavigation);
     window.addEventListener('online', retryNavigation);
 
     window.onload = function(){
