@@ -30,13 +30,30 @@ jobs:
       pull-requests: write
       id-token: write
     steps:
+      - name: Validate commented pull request
+        id: commented-pr
+        if: github.event_name == 'issue_comment'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ inputs.pr_number }}
+        run: |
+          pr=$(gh pr view "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" \
+            --json state,isDraft,isCrossRepository,headRefOid)
+          head_sha=$(jq -r '
+            select(.state == "OPEN" and (.isDraft or .isCrossRepository | not))
+            | .headRefOid
+          ' <<< "$pr")
+          echo "head_sha=$head_sha" >> "$GITHUB_OUTPUT"
+
       - name: Checkout repository
+        if: github.event_name != 'issue_comment' || steps.commented-pr.outputs.head_sha != ''
         uses: actions/checkout@v6
         with:
-          ref: refs/pull/${{ inputs.pr_number || github.event.pull_request.number }}/head
+          ref: ${{ steps.commented-pr.outputs.head_sha || format('refs/pull/{0}/head', inputs.pr_number || github.event.pull_request.number) }}
           persist-credentials: false
 
       - name: PR Code Review
+        if: github.event_name != 'issue_comment' || steps.commented-pr.outputs.head_sha != ''
         uses: anthropics/claude-code-action@v1
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
