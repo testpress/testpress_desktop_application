@@ -1,4 +1,4 @@
-import { app, BrowserWindow, Menu, session } from 'electron';
+import { app, BrowserWindow, Menu, net, session } from 'electron';
 import electronUnhandled from 'electron-unhandled';
 import { readFileSync } from 'fs';
 import { join } from 'path';
@@ -78,13 +78,28 @@ function createWindow() {
   mainWindow = new BrowserWindow(windowOptions);
   mainWindow.setContentProtection(true);
 
-  mainWindow.webContents.on('did-fail-load', async () => {
-    const isOnline = await mainWindow.webContents.executeJavaScript('navigator.onLine');
-    if (!isOnline) {
-      mainWindow.loadFile('./public/offline.html');
-    } else {
-      mainWindow.loadFile('./public/error.html');
+  let lastAttemptedUrl = appConfig.homepageURL;
+
+  const isHttpUrl = (targetUrl: string) =>
+    targetUrl.startsWith('https://') || targetUrl.startsWith('http://');
+
+  mainWindow.webContents.on('did-start-navigation', (_event, navigationUrl, _isInPlace, isMainFrame) => {
+    if (isMainFrame && isHttpUrl(navigationUrl)) {
+      lastAttemptedUrl = navigationUrl;
     }
+  });
+
+  mainWindow.webContents.on('did-fail-load', (_event, errorCode, _errorDescription, validatedURL, isMainFrame) => {
+    if (!isMainFrame || errorCode === -3) {
+      return;
+    }
+    if (isHttpUrl(validatedURL)) {
+      lastAttemptedUrl = validatedURL;
+    }
+    const targetPage = net.isOnline() ? 'error.html' : 'offline.html';
+    mainWindow.loadFile(join(__dirname, '..', 'public', targetPage), {
+      query: { retryUrl: lastAttemptedUrl },
+    });
   });
 
   setCustomUserAgent(mainWindow.webContents);

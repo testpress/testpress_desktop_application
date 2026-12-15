@@ -178,13 +178,28 @@ transform: rotate(-20deg);
   
 <h1>Oops</h1>  
   <p>It looks like you're not connected to the internet.</p>
+  <button id="retry-btn" type="button" style="margin-top:24px;padding:10px 24px;border:none;border-radius:6px;background:#8A65DF;color:#fff;font-size:15px;cursor:pointer;">Try Again</button>
   </div>
 <div class="cont_aura_1"></div>
 <div class="cont_aura_2"></div>
 </div>
 
 <script>
+    const params = new URLSearchParams(window.location.search);
+    const rawRetryUrl = params.get('retryUrl') || '';
+    const retryUrl = /^https?:\/\//i.test(rawRetryUrl) ? rawRetryUrl : '';
+
+    function retryNavigation() {
+        if (retryUrl && navigator.onLine) {
+            window.location.replace(retryUrl);
+        }
+    }
+
+    document.getElementById('retry-btn').addEventListener('click', retryNavigation);
+    window.addEventListener('online', retryNavigation);
+
     window.onload = function(){
         document.querySelector('.cont_principal').className= "cont_principal cont_error_active";  
+        retryNavigation();
     }
 </script>
