@@ -90,7 +90,7 @@ function createWindow() {
   });
 
   mainWindow.webContents.on('did-fail-load', (_event, errorCode, _errorDescription, validatedURL, isMainFrame) => {
-    if (!isMainFrame || errorCode === -3) {
+    if (!isMainFrame || errorCode === -3 || validatedURL.startsWith('file://')) {
       return;
     }
     if (isHttpUrl(validatedURL)) {
