@@ -5,6 +5,7 @@ import { join } from 'path';
 import { fileURLToPath } from 'url';
 import { dirname } from 'path';
 import { getDeviceUid, getDeviceType } from './deviceManager.js';
+import { initDebugMode } from './debugHelper.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -22,7 +23,9 @@ app.commandLine.appendSwitch('enable-widevine-cdm');
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 let mainWindow: BrowserWindow;
 
-const allowDevTools = !app.isPackaged;
+const allowDevTools = true;
+
+initDebugMode(appConfig);
 
 const windowOptions = {
   title: appConfig.productName,
